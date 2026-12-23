@@ -1,0 +1,57 @@
+name: Build Personal School Android APK
+
+on:
+  push:
+    branches: [ main, master ]
+  workflow_dispatch:
+
+jobs:
+  build-apk:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Setup Java
+        uses: actions/setup-java@v5
+        with:
+          distribution: 'temurin'
+          java-version: '21'
+
+      - name: Prepare Web App & Capacitor
+        run: |
+          mkdir -p www
+          if [ -f "Personal-School-PWA-v8.zip" ]; then
+            unzip -o Personal-School-PWA-v8.zip -d www
+          elif [ -f "Personal-School-PWA-v7.zip" ]; then
+            unzip -o Personal-School-PWA-v7.zip -d www
+          elif [ -f "Personal-School-PWA-v6-Mobile.zip" ]; then
+            unzip -o Personal-School-PWA-v6-Mobile.zip -d www
+          fi
+          cp index.html manifest.json sw.js www/ 2>/dev/null || true
+          ls -la www
+          test -f www/index.html
+
+          npm init -y
+          npm install @capacitor/core @capacitor/cli @capacitor/android
+          npx cap init "PersonalSchool" "com.personalschool.app" --web-dir www
+          npx cap add android
+          npx cap copy android
+
+      - name: Build Debug APK
+        run: |
+          cd android
+          chmod +x gradlew
+          ./gradlew assembleDebug
+
+      - name: Upload APK Artifact
+        uses: actions/upload-artifact@v4
+        if: success()
+        with:
+          name: Personal-School-APK
+          path: android/app/build/outputs/apk/debug/app-debug.apk
